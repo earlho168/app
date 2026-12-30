@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>極簡無痛記帳 v74（斷行精修）</title>
+<title>極簡無痛記帳 v76（全部 CSS 下拉）</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-title" content="極簡記帳">
@@ -748,7 +748,7 @@
           <button type="button" class="btn btn-ghost btn-sm" id="btnRemovePhoto" style="display:none;">移除照片</button>
         </div>
 
-        <div style="position:sticky;bottom:76px;z-index:40;padding:8px 0;background:linear-gradient(transparent,var(--bg) 30%);"><button class="btn btn-primary" id="btnSaveTx" style="width:100%;box-shadow:0 8px 20px rgba(37,99,235,0.35);">💾 儲存這筆紀錄</button></div>
+        <div style="position:sticky;bottom:92px;z-index:40;padding:8px 0;background:linear-gradient(transparent,var(--bg) 30%);"><button class="btn btn-primary" id="btnSaveTx" style="width:100%;box-shadow:0 8px 20px rgba(37,99,235,0.35);">💾 儲存這筆紀錄</button></div>
       </div>
     </section>
 
@@ -2245,6 +2245,8 @@ async function init() {
   state.ledgerCustomStart = monthStart;
   state.ledgerCustomEnd = todayStr();
   bindEvents();
+  enhanceSelects(document);
+  if (window.MutationObserver) new MutationObserver(() => enhanceSelects(document)).observe(document.body, { childList: true, subtree: true });
 
   try {
     await openDB();
@@ -3461,10 +3463,51 @@ function checkBudgetAlert(mainCat) {
   }
   return '';
 }
+
+// === CSS 下拉增強器（v76）：所有原生 select 統一呈現 ===
+function enhanceSelects(root) {
+  (root || document).querySelectorAll('select:not([data-csssel])').forEach(sel => {
+    sel.dataset.csssel = '1';
+    const wrap = document.createElement('div');
+    wrap.className = 'css-select';
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    sel.style.display = 'none';
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'css-select-btn';
+    const list = document.createElement('div');
+    list.className = 'css-select-list';
+    wrap.appendChild(btn); wrap.appendChild(list);
+    const render = () => {
+      const cur = sel.options[sel.selectedIndex];
+      btn.innerHTML = '<span>' + (cur ? cur.textContent : '請選擇') + '</span><span>▾</span>';
+      list.innerHTML = [...sel.options].map((o, i) =>
+        `<div class="css-select-item ${i === sel.selectedIndex ? 'active' : ''}" data-i="${i}">${o.textContent}</div>`).join('');
+      list.querySelectorAll('.css-select-item').forEach(el => {
+        el.onclick = () => {
+          sel.selectedIndex = Number(el.dataset.i);
+          wrap.classList.remove('open');
+          render();
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+      });
+    };
+    btn.onclick = e => {
+      e.stopPropagation();
+      render();
+      document.querySelectorAll('.css-select.open').forEach(x => { if (x !== wrap) x.classList.remove('open'); });
+      wrap.classList.toggle('open');
+    };
+    sel.addEventListener('change', render);
+    if (window.MutationObserver) new MutationObserver(render).observe(sel, { childList: true });
+    render();
+  });
+}
 function pillOrSelect(rowId, items, current, onPick, pillCls) {
   const row = document.getElementById(rowId);
   if (!row) return;
   if (state.settings.catDisplay === 'select') {
+    row.style.overflow = 'visible';
     const cur = items.find(it => String(it.value) === String(current));
     row.innerHTML = `<div class="css-select">
       <button type="button" class="css-select-btn"><span>${cur ? (cur.iconHtml || '') + escHtml(cur.label) : '請選擇'}</span><span>▾</span></button>
@@ -3481,6 +3524,7 @@ function pillOrSelect(rowId, items, current, onPick, pillCls) {
       el.onclick = () => { wrap.classList.remove('open'); onPick(el.dataset.v); };
     });
   } else {
+    row.style.overflow = '';
     row.innerHTML = items.map(it =>
       `<div class="pill ${pillCls || ''} ${String(current)===String(it.value)?'active':''}" data-v="${escHtml(it.value)}">${it.iconHtml || ''}${escHtml(it.label)}</div>`).join('');
     row.querySelectorAll('.pill').forEach(el => { el.onclick = () => onPick(el.dataset.v); });
@@ -6335,7 +6379,7 @@ function fmtBackupTime(iso) {
 async function buildBackupObject() {
   const data = {};
   for (const store of BACKUP_STORES) data[store] = await dbGetAll(store);
-  return { app: 'easy-ledger', version: 74, exportedAt: new Date().toISOString(), data };
+  return { app: 'easy-ledger', version: 76, exportedAt: new Date().toISOString(), data };
 }
 function downloadTextFile(text, filename, mime = 'application/json') {
   const a = document.createElement('a');
@@ -7184,7 +7228,7 @@ function bindEvents() {
       }
     });
     const csv = '\uFEFF' + rows.map(r => r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
-    const filename = `ledger_v74_${new Date().toISOString().slice(0,10)}.csv`;
+    const filename = `ledger_v76_${new Date().toISOString().slice(0,10)}.csv`;
     shareOrDownloadFile(csv, filename, 'text/csv').then(how => {
       if (how === 'download') showToast(`✅ CSV 已下載：${filename}，在「下載」資料夾`);
       else if (how === 'share') showToast('✅ CSV 已交給你選的位置');
