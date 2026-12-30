@@ -1,8 +1,8 @@
-// 極簡無痛記帳 service worker（v63）
+// 極簡無痛記帳 service worker（v74）
 // 策略：頁面 network-first（連網永遠拿最新版，不會被舊快取卡住），
 // 成功時更新離線快取；離線時用最後一次成功載入的版本。
 // 之後只換 index.html 也沒關係，離線快取會在下次連網開啟時自動跟上。
-const CACHE = 'easy-ledger-v63';
+const CACHE = 'easy-ledger-v74';
 const PRECACHE = ['./manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 
 self.addEventListener('install', (event) => {
