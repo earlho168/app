@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>極簡無痛記帳 v76（全部 CSS 下拉）</title>
+<title>極簡無痛記帳 v79（預算口徑對齊）</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-title" content="極簡記帳">
@@ -4816,12 +4816,13 @@ function renderHistory() {
     const d = new Date(t.ts); return t.type==='expense' && d.getFullYear()===y && d.getMonth()===m;
   }).forEach(t => { thisMonthExpByCat[t.mainCat] = (thisMonthExpByCat[t.mainCat]||0) + t.amount; });
 
-  const expMains = Object.keys(state.categories['支出'] || {});
-  const catBudgetRows = expMains.filter(k => (state.catBudgets[k] || 0) > 0 || (thisMonthExpByCat[k] || 0) > 0).map(k => {
+  const expMains = [...new Set([...Object.keys(state.categories['支出'] || {}), ...Object.keys(thisMonthExpByCat), ...Object.keys(state.catBudgets || {})])];
+  const catBudgetRows = expMains.filter(k => (state.catBudgets[k] || 0) > 0 || (thisMonthExpByCat[k] || 0) > 0)
+    .sort((a, b) => (thisMonthExpByCat[b] || 0) - (thisMonthExpByCat[a] || 0)).map(k => {
     const spent = thisMonthExpByCat[k] || 0;
     const b = state.catBudgets[k] || 0;
     if (b <= 0) {
-      return `<div style="margin-bottom:8px;cursor:pointer;" onclick="goLedgerDetail(decodeURIComponent('${encArg(k)}'), decodeURIComponent('${encArg(k)}') + ' 本月明細', { type: 'expense', mainCat: decodeURIComponent('${encArg(k)}') }, { period: 'month', offset: 0 })"><div class="row" style="font-size:12px;"><span>${k} <span style="color:var(--primary);font-size:11px;">＋ 設預算</span></span><b>${fmt(spent)}</b></div><div style="border:1.5px dashed var(--border);border-radius:6px;height:8px;margin-top:4px;"></div></div>`;
+      return `<div style="margin-bottom:8px;cursor:pointer;" onclick="goLedgerDetail(decodeURIComponent('${encArg(k)}'), decodeURIComponent('${encArg(k)}') + ' 本月明細', { type: 'expense', mainCat: decodeURIComponent('${encArg(k)}') }, { period: 'month', offset: 0 })"><div class="row" style="font-size:12px;"><span>${k} <span style="color:var(--primary);font-size:11px;cursor:pointer;" onclick="event.stopPropagation();setCatBudget(decodeURIComponent('${encArg(k)}'));">＋ 設預算</span></span><b>${fmt(spent)}</b></div><div style="border:1.5px dashed var(--border);border-radius:6px;height:8px;margin-top:4px;"></div></div>`;
     }
     const pct = Math.round(spent / b * 100);
     const barCls = pct >= 100 ? 'over' : (pct >= 80 ? 'warn' : '');
@@ -6379,7 +6380,7 @@ function fmtBackupTime(iso) {
 async function buildBackupObject() {
   const data = {};
   for (const store of BACKUP_STORES) data[store] = await dbGetAll(store);
-  return { app: 'easy-ledger', version: 76, exportedAt: new Date().toISOString(), data };
+  return { app: 'easy-ledger', version: 79, exportedAt: new Date().toISOString(), data };
 }
 function downloadTextFile(text, filename, mime = 'application/json') {
   const a = document.createElement('a');
@@ -7228,7 +7229,7 @@ function bindEvents() {
       }
     });
     const csv = '\uFEFF' + rows.map(r => r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
-    const filename = `ledger_v76_${new Date().toISOString().slice(0,10)}.csv`;
+    const filename = `ledger_v79_${new Date().toISOString().slice(0,10)}.csv`;
     shareOrDownloadFile(csv, filename, 'text/csv').then(how => {
       if (how === 'download') showToast(`✅ CSV 已下載：${filename}，在「下載」資料夾`);
       else if (how === 'share') showToast('✅ CSV 已交給你選的位置');
